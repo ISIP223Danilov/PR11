@@ -4,14 +4,16 @@ using System.Threading;
 
 namespace GIGACHADGAYDANGEROUS
 {
+   
 
-    public class Item
+
+    public abstract class Item
     {
         public string Name { get; set; }
         public int Attack { get; set; }
         public int Defense { get; set; }
 
-        public Item(string name, int attack = 0, int defense = 0)
+        protected Item(string name, int attack = 0, int defense = 0)
         {
             Name = name;
             Attack = attack;
@@ -29,6 +31,8 @@ namespace GIGACHADGAYDANGEROUS
         public Armor(string name, int defense) : base(name, 0, defense) { }
     }
 
+    
+
     public class Enemy
     {
         public string Name { get; set; }
@@ -39,9 +43,11 @@ namespace GIGACHADGAYDANGEROUS
         public double CritChance { get; set; }
         public double FreezeChance { get; set; }
         public bool IgnoreDefense { get; set; }
+        public int DamageReduction { get; set; } 
 
         public Enemy(string name, int hp, int attack, int defense,
-                    double critChance = 0, double freezeChance = 0, bool ignoreDefense = false)
+                    double critChance = 0, double freezeChance = 0,
+                    bool ignoreDefense = false, int damageReduction = 0)
         {
             Name = name;
             MaxHP = hp;
@@ -51,13 +57,78 @@ namespace GIGACHADGAYDANGEROUS
             CritChance = critChance;
             FreezeChance = freezeChance;
             IgnoreDefense = ignoreDefense;
+            DamageReduction = damageReduction;
         }
 
         public bool IsAlive()
         {
             return HP > 0;
         }
+
+        
+        public int ReduceDamage(int damage)
+        {
+            return Math.Max(0, damage - DamageReduction);
+        }
     }
+
+    
+    public static class EnemyFactory
+    {
+        public static Enemy CreateEnemy(string enemyType, bool isBoss = false)
+        {
+            if (isBoss)
+            {
+                return CreateBoss(enemyType);
+            }
+
+            return CreateRegularEnemy(enemyType);
+        }
+
+        private static Enemy CreateRegularEnemy(string enemyType)
+        {
+            switch (enemyType)
+            {
+                case "Goblin":
+                    return new Enemy("Гоблин", 30, 8, 3, critChance: 0.2);
+
+                case "Skeleton":
+                    return new Enemy("Скелет", 25, 10, 2, ignoreDefense: true);
+
+                case "Mage":
+                    return new Enemy("Маг", 20, 12, 1, freezeChance: 0.25);
+
+                case "Slime": 
+                    return new Enemy("Слизень", 35, 6, 0, damageReduction: 2);
+
+                default:
+                    return new Enemy("Гоблин", 30, 8, 3);
+            }
+        }
+
+        private static Enemy CreateBoss(string enemyType)
+        {
+            switch (enemyType)
+            {
+                case "Goblin":
+                    return new Enemy("ВВГ (Гоблин)", 60, 12, 4, critChance: 0.3);
+
+                case "Skeleton":
+                    return new Enemy("Ковальский (Скелет)", 63, 13, 3, ignoreDefense: true);
+
+                case "Mage":
+                    return new Enemy("Архимаг C++ (Маг)", 36, 19, 1, freezeChance: 0.35);
+
+                case "Slime": 
+                    return new Enemy("Гигантский Слизень", 50, 10, 0, damageReduction: 4);
+
+                default:
+                    return new Enemy("ВВГ (Гоблин)", 60, 12, 4, critChance: 0.3);
+            }
+        }
+    }
+
+   
 
     public class Player
     {
@@ -95,46 +166,39 @@ namespace GIGACHADGAYDANGEROUS
         }
     }
 
+    
+
     public class Game
     {
         private Player player;
         private int turnCount;
         private Random random;
-        private List<Enemy> enemies;
-        private List<Enemy> bosses;
         private List<Weapon> weapons;
         private List<Armor> armors;
+
+       
+        private readonly List<string> enemyTypes = new List<string>
+        {
+            "Goblin",
+            "Skeleton",
+            "Mage",
+            "Slime" 
+        };
+
+        private readonly List<string> bossTypes = new List<string>
+        {
+            "Goblin",
+            "Skeleton",
+            "Mage",
+            "Slime" 
+        };
 
         public Game()
         {
             player = new Player();
             turnCount = 0;
             random = new Random();
-
-            InitializeEnemies();
-            InitializeBosses();
             InitializeItems();
-        }
-
-        private void InitializeEnemies()
-        {
-            enemies = new List<Enemy>
-            {
-                new Enemy("Гоблин", 30, 8, 3, critChance: 0.2),
-                new Enemy("Скелет", 25, 10, 2, ignoreDefense: true),
-                new Enemy("Маг", 20, 12, 1, freezeChance: 0.25)
-            };
-        }
-
-        private void InitializeBosses()
-        {
-            bosses = new List<Enemy>
-            {
-                new Enemy("ВВГ (Гоблин)", 60, 12, 4, critChance: 0.3),
-                new Enemy("Ковальский (Скелет)", 63, 13, 3, ignoreDefense: true),
-                new Enemy("Архимаг C++ (Маг)", 36, 19, 1, freezeChance: 0.35),
-                new Enemy("Пестов С-- (Скелет)", 33, 18, 1, ignoreDefense: true, freezeChance: 0.4)
-            };
         }
 
         private void InitializeItems()
@@ -169,7 +233,8 @@ namespace GIGACHADGAYDANGEROUS
 
             if (turnCount % 10 == 0)
             {
-                var boss = bosses[random.Next(bosses.Count)];
+                var bossType = bossTypes[random.Next(bossTypes.Count)];
+                var boss = EnemyFactory.CreateEnemy(bossType, isBoss: true);
                 Console.WriteLine($"\n  Появляется босс: {boss.Name}!");
                 Combat(boss);
                 return;
@@ -181,7 +246,8 @@ namespace GIGACHADGAYDANGEROUS
             }
             else
             {
-                var enemy = enemies[random.Next(enemies.Count)];
+                var enemyType = enemyTypes[random.Next(enemyTypes.Count)];
+                var enemy = EnemyFactory.CreateEnemy(enemyType);
                 Console.WriteLine($"\n  Появляется враг: {enemy.Name}!");
                 Combat(enemy);
             }
@@ -249,7 +315,6 @@ namespace GIGACHADGAYDANGEROUS
 
             while (enemyHP > 0 && player.IsAlive())
             {
-
                 if (playerFrozen)
                 {
                     Console.WriteLine(" Вы заморожены и пропускаете ход!");
@@ -258,7 +323,6 @@ namespace GIGACHADGAYDANGEROUS
                 }
                 else
                 {
-
                     Console.WriteLine("\nВаш ход:");
                     Console.WriteLine("1 - Атаковать");
                     Console.WriteLine("2 - Защищаться");
@@ -269,6 +333,8 @@ namespace GIGACHADGAYDANGEROUS
                     if (choice == "1")
                     {
                         var damage = player.TotalAttack;
+                       
+                        damage = enemy.ReduceDamage(damage);
                         enemyHP = Math.Max(0, enemyHP - damage);
                         Console.WriteLine($"Вы нанесли {damage} урона! Здоровье врага: {enemyHP}/{enemy.MaxHP}");
                         defenseActive = false;
@@ -285,17 +351,14 @@ namespace GIGACHADGAYDANGEROUS
                     }
                 }
 
-
                 if (enemyHP <= 0)
                 {
                     Console.WriteLine($"\n Вы победили {enemy.Name}!");
                     break;
                 }
 
-
                 Console.WriteLine($"\nХод {enemy.Name}...");
                 Thread.Sleep(1000);
-
 
                 if (defenseActive)
                 {
@@ -307,13 +370,11 @@ namespace GIGACHADGAYDANGEROUS
                     }
                     else
                     {
-
                         var blockPercent = random.NextDouble() * 0.3 + 0.7;
                         var damageReduction = (int)(player.TotalDefense * blockPercent);
                         Console.WriteLine($" Вы блокируете {damageReduction} урона!");
                     }
                 }
-
 
                 var enemyDamage = enemy.Attack;
 
@@ -341,7 +402,6 @@ namespace GIGACHADGAYDANGEROUS
                     finalDamage = Math.Max(0, enemyDamage - player.TotalDefense);
                 }
 
-
                 if (finalDamage > 0)
                 {
                     player.TakeDamage(finalDamage);
@@ -353,13 +413,11 @@ namespace GIGACHADGAYDANGEROUS
                     Console.WriteLine("Враг не смог пробить вашу защиту!");
                 }
 
-
                 if (enemy.FreezeChance > 0 && random.NextDouble() < enemy.FreezeChance)
                 {
                     playerFrozen = true;
                     Console.WriteLine(" Маг замораживает вас! Вы пропустите следующий ход.");
                 }
-
 
                 if (!player.IsAlive())
                 {
@@ -399,6 +457,9 @@ namespace GIGACHADGAYDANGEROUS
             }
         }
     }
+
+    
+
     class Program
     {
         static void Main(string[] args)
@@ -406,5 +467,5 @@ namespace GIGACHADGAYDANGEROUS
             var game = new Game();
             game.Start();
         }
-    } 
+    }
 }
